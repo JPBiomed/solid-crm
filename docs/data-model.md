@@ -20,6 +20,12 @@ no standard vocabulary says; terms are only ever added, never renamed).
 
 Every record carries `dct:created` and `dct:modified` (xsd:dateTime).
 
+**Other apps' fields are kept.** Saving a record replaces the fields listed
+below and nothing else: a predicate or a type another app added stays, and so
+does a value under one of these predicates that the CRM cannot read, such as a
+`vcard:hasEmail` pointing at a Thing instead of a `mailto:`. Deleting a record
+deletes all of it.
+
 **Calendar days** (a due date, a start date, connected-on) are stored as
 xsd:dateTime at local noon, not xsd:date: solid-client writes xsd:date with
 the UTC offset of the instant, which moves the day for anyone not on UTC.
