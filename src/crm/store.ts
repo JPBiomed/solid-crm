@@ -13,7 +13,8 @@
  * - Writes NEVER start from what a screen showed. Each write reads the
  *   document fresh, changes one Thing, and saves; solid-client sends only the
  *   difference as a PATCH, so an edit made meanwhile on another device to
- *   another record survives.
+ *   another record survives. Within the record, only the CRM's own fields are
+ *   replaced (`mergeThing`), so what another app added to it survives too.
  */
 import {
   buildThing,
@@ -31,10 +32,12 @@ import {
   type Thing,
 } from "@inrupt/solid-client";
 import { authFetch } from "../lib/auth";
+import { mergeThing } from "../lib/merge";
 import { readTurtle } from "../lib/read";
 import {
   DEFAULT_STAGES,
   newId,
+  OWNED,
   stageToThing,
   thingToContact,
   thingToInteraction,
@@ -143,6 +146,11 @@ export class CrmStore {
     return DEFAULT_STAGES.map((s) => ({ ...s, id: `${this.docUrl("settings")}#stage-${s.key}` }));
   }
 
+  /** Puts a record in the document, over the CRM's own fields only. */
+  private static put(ds: SolidDataset, collection: Collection, thing: Thing): SolidDataset {
+    return setThing(ds, mergeThing(getThing(ds, thing.url), thing, OWNED[collection]));
+  }
+
   /**
    * Saves one record. A record without an id gets one here; the saved record,
    * with its id, is returned.
@@ -154,7 +162,7 @@ export class CrmStore {
   ): Promise<T> {
     const saved = { ...record, id: record.id || `${this.docUrl(collection)}#${newId()}` };
     let ds = await this.readFresh(collection);
-    ds = setThing(ds, toThing(saved));
+    ds = CrmStore.put(ds, collection, toThing(saved));
     await this.write(collection, ds);
     return saved;
   }
@@ -167,7 +175,7 @@ export class CrmStore {
   ): Promise<T[]> {
     const saved = records.map((r) => ({ ...r, id: r.id || `${this.docUrl(collection)}#${newId()}` }));
     let ds = await this.readFresh(collection);
-    for (const r of saved) ds = setThing(ds, toThing(r));
+    for (const r of saved) ds = CrmStore.put(ds, collection, toThing(r));
     await this.write(collection, ds);
     return saved;
   }
@@ -217,11 +225,12 @@ export class CrmStore {
   /** Replaces the whole stage list: renames, reorders, additions and removals. */
   async saveStages(stages: Stage[]): Promise<void> {
     let ds = await this.readFresh("settings");
-    for (const t of getThingAll(ds)) if (thingToStage(t)) ds = removeThing(ds, t);
-    stages.forEach((s, position) => {
-      const id = s.id || `${this.docUrl("settings")}#stage-${s.key}`;
-      ds = setThing(ds, stageToThing({ ...s, id, position }));
-    });
+    const things = stages.map((s, position) =>
+      stageToThing({ ...s, id: s.id || `${this.docUrl("settings")}#stage-${s.key}`, position })
+    );
+    const kept = new Set(things.map((t) => t.url));
+    for (const t of getThingAll(ds)) if (thingToStage(t) && !kept.has(t.url)) ds = removeThing(ds, t);
+    for (const t of things) ds = CrmStore.put(ds, "settings", t);
     await this.write("settings", ds);
   }
 }

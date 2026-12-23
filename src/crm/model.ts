@@ -22,6 +22,7 @@ import {
   type Thing,
 } from "@inrupt/solid-client";
 import { readLiteral } from "../lib/literal";
+import type { Owned } from "../lib/merge";
 import { CRM, DCT, ICAL, RDF_TYPE, SCHEMA, VCARD } from "./vocab";
 
 // ---------------------------------------------------------------- types
@@ -435,6 +436,41 @@ export function thingToStage(t: Thing): Stage | null {
     position: getInteger(t, SCHEMA("position")) ?? 0,
   };
 }
+
+// ---------------------------------------------------------------- what the CRM owns
+
+const BASE = [DCT("created"), DCT("modified")];
+
+/**
+ * Every predicate the `…ToThing` functions above write, `rdf:type` left out.
+ * A save replaces these and keeps the rest, which other apps added. Add new
+ * ones here too, or a cleared field would come back: a test checks.
+ */
+export const OWNED = {
+  contacts: {
+    predicates: [
+      ...BASE, ...["fn", "hasEmail", "hasTelephone", "title", "url", "note"].map(VCARD),
+      ...["worksFor", "sameAs", "keywords", "identifier"].map(SCHEMA),
+      ...["linkedinStatus", "connectedOn", "matrixId"].map(CRM), DCT("source"),
+    ],
+    // The Contacts app and SolidOS point hasEmail at a Thing holding the
+    // address. The CRM does not show those, so it must not drop them either.
+    reads: (predicate, iri) => {
+      if (predicate === VCARD("hasEmail")) return iri.startsWith("mailto:");
+      if (predicate === VCARD("hasTelephone")) return iri.startsWith("tel:");
+      if (predicate === SCHEMA("sameAs")) return normalizeLinkedIn(iri) !== "";
+      return true;
+    },
+  },
+  organizations: { predicates: [...BASE, VCARD("fn"), VCARD("note"), ...["url", "location", "keywords"].map(SCHEMA)] },
+  projects: {
+    predicates: [...BASE, CRM("stage"), ...["name", "description", "member", "startDate", "endDate", "keywords"].map(SCHEMA)],
+  },
+  interactions: { predicates: [...BASE, CRM("channel"), ...["startTime", "name", "description", "about", "identifier"].map(SCHEMA)] },
+  tasks: { predicates: [...BASE, ...["summary", "status", "due", "description"].map(ICAL), CRM("done"), SCHEMA("about")] },
+  /** The stages in `settings.ttl`. */
+  settings: { predicates: [CRM("key"), SCHEMA("name"), SCHEMA("position")] },
+} satisfies Record<string, Owned>;
 
 // ---------------------------------------------------------------- queries
 
