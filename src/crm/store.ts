@@ -21,17 +21,16 @@ import {
   createSolidDataset,
   createThing,
   FetchError,
-  getSolidDataset,
   getThing,
   getStringNoLocale,
   getThingAll,
   removeThing,
-  saveSolidDatasetAt,
   setThing,
   type SolidDataset,
   type Thing,
 } from "@inrupt/solid-client";
 import { authFetch } from "../lib/auth";
+import { getDataset, saveDataset } from "../lib/dataset";
 import { mergeThing } from "../lib/merge";
 import { readTurtle } from "../lib/read";
 import {
@@ -53,6 +52,8 @@ import {
   type Stage,
   type Task,
 } from "./model";
+import { DEMO_BOOK } from "./demo";
+import { datasetToBook, NO_BOOK, withPeople, type AddressBook } from "./people";
 import { CRM } from "./vocab";
 
 export const COLLECTIONS = [
@@ -72,6 +73,8 @@ export interface CrmData {
   interactions: Interaction[];
   tasks: Task[];
   stages: Stage[];
+  /** Everyone in the Contacts app, to pick from. */
+  book: AddressBook;
 }
 
 /** A fetch that revalidates against the in-memory copy, for display reads. */
@@ -97,8 +100,37 @@ export class CrmStore {
   /** Container URL, ending in `/`. */
   readonly root: string;
 
-  constructor(podRoot: string, folder = "crm/") {
+  private readonly usualBook: string;
+  private readonly findBooks: () => Promise<string[]>;
+  private books: Promise<string[]> | null = null;
+
+  /** `findBooks`: where the pod's type index says people are kept. Asked once per session. */
+  constructor(podRoot: string, folder = "crm/", findBooks: () => Promise<string[]> = async () => []) {
     this.root = new URL(folder, podRoot).href;
+    this.usualBook = new URL("contacts/people.ttl", podRoot).href;
+    this.findBooks = findBooks;
+  }
+
+  /**
+   * People from the Contacts app. The CRM works without it: no such file means
+   * nobody to show, and one that cannot be read must not close the CRM.
+   */
+  protected async readBook(): Promise<AddressBook> {
+    const found = await (this.books ??= this.findBooks());
+    const books = await Promise.all(
+      (found.length ? found : [this.usualBook]).map(async (url) => {
+        try {
+          return datasetToBook(await getDataset(url, { fetch: displayFetch }));
+        } catch (err) {
+          return isNotFound(err) ? NO_BOOK : { ...NO_BOOK, readable: false };
+        }
+      })
+    );
+    return {
+      people: books.flatMap((b) => b.people),
+      moved: new Map(books.flatMap((b) => [...b.moved])),
+      readable: books.every((b) => b.readable),
+    };
   }
 
   docUrl(collection: Collection): string {
@@ -108,7 +140,7 @@ export class CrmStore {
   /** For display. A missing document is an empty collection, not an error. */
   protected async read(collection: Collection): Promise<SolidDataset> {
     try {
-      return await getSolidDataset(this.docUrl(collection), { fetch: displayFetch });
+      return await getDataset(this.docUrl(collection), { fetch: displayFetch });
     } catch (err) {
       if (isNotFound(err)) return createSolidDataset();
       throw err;
@@ -118,7 +150,7 @@ export class CrmStore {
   /** For writes: no cache, ever (conditional.ts invariant 1). */
   protected async readFresh(collection: Collection): Promise<SolidDataset> {
     try {
-      return await getSolidDataset(this.docUrl(collection), { fetch: authFetch });
+      return await getDataset(this.docUrl(collection), { fetch: authFetch });
     } catch (err) {
       if (isNotFound(err)) return createSolidDataset();
       throw err;
@@ -126,19 +158,23 @@ export class CrmStore {
   }
 
   protected async write(collection: Collection, ds: SolidDataset): Promise<void> {
-    await saveSolidDatasetAt(this.docUrl(collection), ds, { fetch: authFetch });
+    await saveDataset(this.docUrl(collection), ds, { fetch: authFetch });
   }
 
   async load(): Promise<CrmData> {
-    const [c, o, p, i, t, s] = await Promise.all(COLLECTIONS.map((name) => this.read(name)));
+    const [[c, o, p, i, t, s], book] = await Promise.all([
+      Promise.all(COLLECTIONS.map((name) => this.read(name))),
+      this.readBook(),
+    ]);
     const stages = collect(s, thingToStage).sort((a, b) => a.position - b.position);
     return {
-      contacts: collect(c, thingToContact),
+      contacts: withPeople(collect(c, thingToContact), book),
       organizations: collect(o, thingToOrganization),
       projects: collect(p, thingToProject),
       interactions: collect(i, thingToInteraction),
       tasks: collect(t, thingToTask),
       stages: stages.length > 0 ? stages : this.defaultStages(),
+      book,
     };
   }
 
@@ -257,5 +293,9 @@ export class DemoStore extends CrmStore {
 
   protected async write(collection: Collection, ds: SolidDataset): Promise<void> {
     this.docs.set(collection, ds);
+  }
+
+  protected async readBook(): Promise<AddressBook> {
+    return DEMO_BOOK;
   }
 }

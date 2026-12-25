@@ -15,6 +15,7 @@ import {
   projectToThing,
   taskToThing,
 } from "./model";
+import type { AddressBook, Person } from "./people";
 import type { CrmStore } from "./store";
 
 function daysFromNow(n: number): string {
@@ -22,6 +23,22 @@ function daysFromNow(n: number): string {
   d.setDate(d.getDate() + n);
   return localDate(d);
 }
+
+const person = (id: string, p: Partial<Person>): Person => ({
+  id: `https://demo.invalid/contacts/people.ttl#${id}`, name: "", role: "", company: "", linkedin: "", matrixId: "",
+  emails: [], phones: [], links: [], trashed: false, externalIds: [], ...p,
+});
+
+/** The Contacts app's side: Ben is the CRM's Ben, the others are there to add. */
+export const DEMO_BOOK: AddressBook = {
+  people: [
+    person("ben", { name: "Ben Sample", role: "Head of woodworking", company: "Riverside Makers Guild", emails: ["ben@example.org"], phones: ["+3295550101"] }),
+    person("dina", { name: "Dina Mockup", role: "Electronics teacher", company: "Northside Fablab", emails: ["dina@example.org"] }),
+    person("eli", { name: "Eli Specimen", company: "Open Workshop Fund", emails: ["eli@example.org"] }),
+  ],
+  moved: new Map(),
+  readable: true,
+};
 
 export async function seedDemo(store: CrmStore): Promise<void> {
   const [lab, guild, fund] = await store.saveMany(

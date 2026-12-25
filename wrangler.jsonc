@@ -3,6 +3,8 @@
 {
   "name": "solid-crm",
   "compatibility_date": "2026-11-01",
+  // Empty on purpose: `wrangler preview`, which builds each pull request, refuses to run without it.
+  "previews": {},
   "assets": {
     "directory": "./dist",
     // Hash routes need nothing, but /share-target (the Android share menu) must load index.html.
