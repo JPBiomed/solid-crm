@@ -3,8 +3,9 @@
 **A kit version is not validated until this has been run against a live
 provider.** The automated checks (`npm run verify`) cover the logic and the
 design tokens. They do not cover sign-in, and must never be read as if they did:
-OIDC needs a browser, a real provider and real credentials, so it is verified by
-hand or not at all.
+OIDC needs a browser and a provider. The tests in `e2e/` sign in to a throwaway
+Community Solid Server on this machine; a real provider with real credentials is
+verified by hand or not at all.
 
 Run this after `npm run dev`, on your own machine, before adopting a kit version
 for a new app.

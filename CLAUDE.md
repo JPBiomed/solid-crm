@@ -34,7 +34,7 @@ npm run build    # tsc && vite build (three entries: index, styleguide, guidelin
 make             # lists deploy targets, generated from `## ` comments
 ```
 
-### Verification has three layers, and they do not overlap
+### Verification has four layers, and they do not overlap
 
 1. **`npm run verify`** — automated. Tests cover the logic carrying a "this
    broke before" comment; the audit enforces the contrast and token-completeness
@@ -46,6 +46,13 @@ make             # lists deploy targets, generated from `## ` comments
 3. **`docs/manual-tests.md`** — sign-in and the mobile layout, run by hand
    against a live provider. **Not covered by 1 or 2, and never claim otherwise.**
    A kit version is not validated until that suite has been run.
+4. **`e2e/`** — the built app in a real browser, signed in to a throwaway
+   Community Solid Server with test accounts, checking what ends up in the pod.
+   `cd e2e && npm ci && npm test`; `npm run pod` starts only the server, to try
+   the app by hand. It covers sign-in, reload and the main screens on that one
+   server; other providers, phones and expired sessions stay in layer 3. Runs
+   on every pull request (`.github/workflows/checks.yml`). **Never point it at
+   a real pod.** A change to what a person can do here comes with a test here.
 
 When adding to `src/lib/` or `src/ui/`, add the test with it — kit code is
 copied, so a bug here is found three times instead of once. Tests are mocked at
