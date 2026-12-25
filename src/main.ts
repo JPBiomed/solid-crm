@@ -14,6 +14,9 @@ import "./styles/patterns.css";
 import "./styles/editorial.css";
 import { completeLogin, loginWithIdentifier, logout } from "./lib/auth";
 import { describePodError, getPrimaryPodUrl, isAuthError } from "./lib/pod";
+import { findInTypeIndex } from "./lib/typeIndex";
+import { CONTACT_TYPE } from "./crm/model";
+import { PERSON_STANDARD } from "./crm/people";
 import { APP_NAME, DEFAULT_IDENTIFIER } from "./config";
 import { focusView, trackInputModality } from "./ui/a11y";
 import { renderError, renderPending } from "./ui/patterns";
@@ -108,7 +111,7 @@ async function main(): Promise<void> {
 
   try {
     const podUrl = await getPrimaryPodUrl(webId);
-    await startCrm(new CrmStore(podUrl), webId, podUrl);
+    await startCrm(new CrmStore(podUrl, "crm/", () => findInTypeIndex(webId, CONTACT_TYPE, PERSON_STANDARD)), webId, podUrl);
   } catch (err) {
     renderErrorView(webId, err);
   }

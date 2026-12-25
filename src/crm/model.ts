@@ -23,6 +23,7 @@ import {
 } from "@inrupt/solid-client";
 import { readLiteral } from "../lib/literal";
 import type { Owned } from "../lib/merge";
+import type { Shared } from "./people";
 import { CRM, DCT, ICAL, RDF_TYPE, SCHEMA, VCARD } from "./vocab";
 
 // ---------------------------------------------------------------- types
@@ -64,6 +65,10 @@ export interface Contact extends RecordBase {
    * brought in before, even after their name or email changed on either side.
    */
   externalIds: string[];
+  /** Their card in the Contacts app, if linked. */
+  person: string;
+  /** What that card says, set on loading and never saved. */
+  shared?: Shared;
 }
 
 export interface Organization extends RecordBase {
@@ -235,7 +240,7 @@ export function emptyContact(): Contact {
   return {
     id: "", name: "", emails: [], phones: [], role: "", orgs: [], linkedin: "",
     linkedinStatus: "", connectedOn: "", matrixId: "", links: [], tags: [], note: "",
-    source: "manual", externalIds: [],
+    source: "manual", externalIds: [], person: "",
   };
 }
 
@@ -255,6 +260,7 @@ export function contactToThing(c: Contact, now = new Date()): Thing {
   if (c.note) b = b.addStringNoLocale(VCARD("note"), c.note);
   if (c.source) b = b.addStringNoLocale(DCT("source"), c.source);
   for (const x of c.externalIds) b = b.addStringNoLocale(SCHEMA("identifier"), x);
+  if (c.person) b = b.addUrl(CRM("person"), c.person);
   return b.build();
 }
 
@@ -278,6 +284,7 @@ export function thingToContact(t: Thing): Contact | null {
     note: str(t, VCARD("note")),
     source: str(t, DCT("source")),
     externalIds: strs(t, SCHEMA("identifier")),
+    person: getUrl(t, CRM("person")) ?? "",
   };
 }
 
@@ -451,7 +458,7 @@ export const OWNED = {
     predicates: [
       ...BASE, ...["fn", "hasEmail", "hasTelephone", "title", "url", "note"].map(VCARD),
       ...["worksFor", "sameAs", "keywords", "identifier"].map(SCHEMA),
-      ...["linkedinStatus", "connectedOn", "matrixId"].map(CRM), DCT("source"),
+      ...["linkedinStatus", "connectedOn", "matrixId", "person"].map(CRM), DCT("source"),
     ],
     // The Contacts app and SolidOS point hasEmail at a Thing holding the
     // address. The CRM does not show those, so it must not drop them either.

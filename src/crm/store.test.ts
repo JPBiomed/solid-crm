@@ -70,7 +70,7 @@ describe("the lists of predicates the CRM owns", () => {
     contacts: contactToThing({
       ...emptyContact(), id, name: "a", emails: ["a@x.org"], phones: ["1"], role: "a", orgs: about,
       linkedin: "https://www.linkedin.com/in/a/", linkedinStatus: "met", connectedOn: "2026-01-01", matrixId: "@a:b",
-      links: ["https://a.example/"], tags: ["a"], note: "a", externalIds: ["a"],
+      links: ["https://a.example/"], tags: ["a"], note: "a", externalIds: ["a"], person: "https://pod.example/contacts/people.ttl#a",
     }),
     organizations: organizationToThing({ ...emptyOrganization(), id, name: "a", website: "https://a.example/", location: "a", tags: ["a"], note: "a" }),
     projects: projectToThing({ ...emptyProject(), id, name: "a", description: "a", members: about, start: "2026-01-01", end: "2026-01-01", tags: ["a"] }),

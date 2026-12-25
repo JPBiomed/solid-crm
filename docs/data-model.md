@@ -48,6 +48,28 @@ the UTC offset of the instant, which moves the day for anyone not on UTC.
 | note | `vcard:note` | |
 | source | `dct:source` | `manual`, `linkedin`, `google`, `gmail`, `matrix`… |
 | ids elsewhere | `schema:identifier` | `<system>:<account>:<id>`, e.g. `google:me@gmail.com:people/c123`. An import recognises someone it brought in before by it. |
+| card in Contacts | `crm:person` | the person's address in the Contacts app |
+
+### People from the Contacts app
+
+A contact with `crm:person` shows name, role, email, phone, LinkedIn, Matrix ID
+and websites live from their card in the Contacts app (JPBiomed/solid-contacts).
+The CRM only reads that file. Its own record stays, with the same address, so
+projects, tasks and the timeline keep pointing at it.
+
+- What Contacts says wins. An email, phone or website only the CRM has is shown
+  beside it, and is what the CRM's form can change.
+- Saving also writes what was shown into the CRM's record. That copy is used if
+  Contacts cannot be read or the card is gone.
+- Someone Contacts imported from the CRM carries `schema:identifier
+  "crm:<contact address>"` there, and is linked without asking. Anyone else is
+  linked by "Add from Contacts" or by accepting the suggestion on their page
+  (same LinkedIn, Matrix ID or email).
+- `dct:isReplacedBy` is followed, so a merge in Contacts keeps the link.
+- The file is looked up in the pod's type index (`src/lib/typeIndex.ts`,
+  [ADR 013](adr/013-type-index-says-what-is-where.md)), then at
+  `<pod root>/contacts/people.ttl`.
+- Organizations stay the CRM's own records. Contacts only knows a company name.
 
 ## Organization
 

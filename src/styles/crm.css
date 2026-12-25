@@ -407,3 +407,11 @@ a.crm-tag:hover { color: var(--text-primary); }
 .import-new { color: var(--accent); }
 .import-name { color: var(--text-primary); }
 .import-go { align-items: center; }
+
+/* What the Contacts app says about someone, above the CRM's own fields. */
+.crm-from-contacts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
